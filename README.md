@@ -8,7 +8,7 @@ HealthBridge is a patient-facing SMART on FHIR portal built for **HL7 Break the 
 
 ## Try the application
 
-1. Open the live application and select **Launch Patient Portal**. The SMART Health IT R4 sandbox opens a patient selection screen. Choose a synthetic patient and complete the sandbox sign-in. Alternatively, open **Browse sample patients** from the landing page, allow its popup, and submit one synthetic patient.
+1. Open the live application and select **Launch Patient Portal**. The SMART Health IT R4 sandbox opens a patient selection screen. Choose a synthetic patient, select **Login**, then select **Approve** on the authorization screen if prompted. Alternatively, open **Browse sample patients** from the landing page, allow its popup, and submit one synthetic patient.
 2. After the sandbox redirects to HealthBridge, open **Overview** to see demographics, latest measurements, and the status of the FHIR requests.
 3. Use **Health Records** to switch clinical resource categories and search returned records. Open **Health Analytics** and choose a measurement. A plot appears when there are at least two distinct timestamps with comparable units. Use **Patient Timeline** to filter events, including records without known dates.
 4. In **FHIR Explorer**, filter by resource type or search by description, ID, or code. Expand an item to see terminology and formatted FHIR JSON.

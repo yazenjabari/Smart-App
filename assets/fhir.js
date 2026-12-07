@@ -7,7 +7,9 @@ function nextPage(bundle, server, current) {
   if (!link) return null;
   const base = new URL(server.replace(/\/$/, "") + "/");
   const next = new URL(link, new URL(current, base));
-  if (next.origin !== base.origin || !next.pathname.startsWith(base.pathname) || next.username || next.password) {
+  // The sandbox also serves paging cursors on the bare FHIR base path.
+  const insideBase = next.pathname === base.pathname.slice(0, -1) || next.pathname.startsWith(base.pathname);
+  if (next.origin !== base.origin || !insideBase || next.username || next.password) {
     throw new Error("Unexpected pagination URL");
   }
   return next.href;
