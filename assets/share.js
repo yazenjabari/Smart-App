@@ -105,4 +105,3 @@ function base64url(value) {
   bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
   return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
-
