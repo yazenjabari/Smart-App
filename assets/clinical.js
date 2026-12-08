@@ -43,15 +43,23 @@ export function dateNumber(date) {
   return date ? Date.parse(date) : NaN;
 }
 
+const dateOptions = { year: "numeric", month: "short", day: "numeric" };
+
 export function displayDate(date) {
   if (!Number.isFinite(dateNumber(date))) return "Date unavailable";
   if (date.length < 10) return date;
   // A calendar date has no time zone. A timestamp describes an instant.
   const calendarDate = date.length === 10;
   return new Intl.DateTimeFormat(undefined, {
-    year: "numeric", month: "short", day: "numeric",
+    ...dateOptions,
     ...(calendarDate ? { timeZone: "UTC" } : {})
   }).format(new Date(date));
+}
+
+export function displayTimestamp(timestamp) {
+  const date = new Intl.DateTimeFormat(undefined, dateOptions).format(timestamp);
+  const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" }).format(timestamp);
+  return date + " · " + time;
 }
 
 export function newestFirst(a, b) {
@@ -154,15 +162,19 @@ export function measurementNumber(point, metric) {
   return point.second === undefined ? first : first + "/" + formatMeasurement(point.second, point, metric);
 }
 
-export function measurementUnit(point) {
+export function measurementUnit(point, metric) {
+  if (metric === metrics.heart && ["/min", "{beats}/min", "beats/min", "bpm"].includes(point.unitKey.toLowerCase())) {
+    return "bpm";
+  }
   const labels = { "mm[hg]": "mmHg", "kg/m2": "kg/m²", "kg/m^2": "kg/m²" };
   return labels[point.unit.toLowerCase()] || point.unit;
 }
 
 export function measurementValue(point, metric) {
   const value = measurementNumber(point, metric);
-  if (point.unit === "%") return value + point.unit;
-  return [value, measurementUnit(point)].filter(Boolean).join(" ");
+  const unit = measurementUnit(point, metric);
+  if (unit === "%") return value + unit;
+  return [value, unit].filter(Boolean).join(" ");
 }
 
 export function observationValue(item) {
