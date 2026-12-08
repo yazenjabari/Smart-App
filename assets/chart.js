@@ -37,7 +37,7 @@ export function trendChart(points, metric) {
   const firstDate = displayDate(points[0].date);
   const lastDate = displayDate(points.at(-1).date);
   const time = date => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);
-  svg.append(svgElement("text", { x: 80, y: 20 }, metric.label + (points[0].unit ? " (" + measurementUnit(points[0]) + ")" : "")),
+  svg.append(svgElement("text", { x: 80, y: 20 }, metric.label + (points[0].unit ? " (" + measurementUnit(points[0], metric) + ")" : "")),
     svgElement("text", { x: 80, y: 228 }, firstDate === lastDate ? time(start) : firstDate),
     svgElement("text", { x: 600, y: 228, "text-anchor": "end" }, firstDate === lastDate ? time(end) : lastDate),
     svgElement("text", { x: 340, y: 250, "text-anchor": "middle" }, firstDate === lastDate ? firstDate : "Measurement date"));

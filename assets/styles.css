@@ -3,7 +3,7 @@
   --bg: #f3f7f9; --surface: #fff; --soft: #e6f2f1; --text: #132a40;
   --muted: #4a6072; --line: #cbd8e1; --accent: #06665f; --button: #08756d;
   --control-border: #748696; --hover: #edf2f6;
-  --success-text: #14613b; --success-bg: #e6f5eb; --success-border: #a9cfb8;
+  --success-text: #126f36; --success-bg: #dcfce7; --success-border: #4c995f;
   --warning-text: #7a4611; --warning-bg: #fff3df; --warning-border: #c88a36;
   --focus: #1a66bd; --shadow: 0 12px 35px #112c4110;
   font: 16px/1.56 system-ui, sans-serif;
@@ -13,7 +13,7 @@
   --bg: #0f172a; --surface: #1e293b; --soft: #18373c; --text: #f1f5f9;
   --muted: #a5b4c8; --line: #334155; --accent: #2dd4bf; --button: #2dd4bf;
   --control-border: #8191a8; --hover: #29384e;
-  --success-text: #a2f1bf; --success-bg: #173e2d; --success-border: #488766;
+  --success-text: #4ade80; --success-bg: #153b2c; --success-border: #529e6d;
   --warning-text: #ffdfab; --warning-bg: #453116; --warning-border: #d4a153;
   --focus: #8ec9ff; --shadow: 0 12px 35px #0003;
 }
@@ -46,7 +46,7 @@ h1 { font-size: clamp(1.9rem, 4vw, 2.8rem); }
 h2 { font-size: 1.3rem; }
 h3 { font-size: 1.05rem; }
 .eyebrow { font-size: .78rem; letter-spacing: .11em; font-weight: 750; text-transform: uppercase; color: var(--accent); }
-.muted, .intro, .card p { color: var(--muted); }
+.muted, .intro, .card p:not(.status) { color: var(--muted); }
 .hero { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: clamp(1.5rem, 6vw, 6rem); padding: clamp(2rem, 8vw, 6rem) 0 3.25rem; }
 .hero h1 { font-size: clamp(2.35rem, 5vw, 3.65rem); max-width: 14ch; letter-spacing: -.055em; }
 .intro { font-size: 1.1rem; max-width: 49ch; margin: 1rem 0 1.45rem; }
@@ -117,7 +117,11 @@ pre { overflow: auto; max-height: 25rem; padding: .9rem; background: var(--bg); 
 .utility .card { width: min(100%, 40rem); padding: clamp(1.25rem, 4vw, 2.5rem); }
 .utility .card .button { margin-top: .5rem; }
 .utility .status { margin-bottom: .8rem; }
-.view { scroll-margin-top: 1.25rem; }
+body:has(#portal:not([hidden])) .top { position: sticky; top: 0; z-index: 1; }
+#portal { --portal-offset: calc(var(--header-height, 0px) + 1.75rem); }
+.view { scroll-margin-top: var(--portal-offset); }
+/* Leave enough scroll range to position short views below the header, too. */
+.dashboard { min-block-size: max(0px, calc(100dvh - var(--portal-offset))); }
 .metric-card { min-height: 8.25rem; display: grid; align-content: start; gap: .35rem; }
 .metric-card h3 { display: flex; gap: .5rem; align-items: center; }
 .metric-card .icon { color: var(--accent); }
@@ -131,9 +135,15 @@ pre { overflow: auto; max-height: 25rem; padding: .9rem; background: var(--bg); 
 .warning-callout .icon { margin-block-start: .2rem; }
 #demographics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .85rem 1.35rem; padding-top: .85rem; border-top: 1px solid var(--line); }
 .technical { padding: .75rem 1rem; margin-top: 1rem; background: var(--bg); }
-.technical > label { margin-top: .85rem; }
-.technical > .actions { margin-top: .65rem; }
-.endpoint { font-family: ui-monospace, monospace; font-weight: 400; }
+.endpoint-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .5rem .75rem; margin-top: .85rem; }
+.endpoint-controls > label { min-width: 0; }
+.endpoint-controls > button { justify-self: start; white-space: nowrap; }
+.endpoint-feedback { grid-column: 1 / -1; font-size: .875rem; }
+.endpoint-feedback:empty { display: none; }
+@media (max-width: 540px) {
+  .endpoint-controls { grid-template-columns: minmax(0, 1fr); }
+}
+.endpoint { min-height: 2.65rem; font-family: ui-monospace, monospace; font-weight: 400; }
 .record-status { white-space: nowrap; }
 #record-list :is(th, td):nth-child(2) { width: 1%; }
 #record-list td:nth-child(3) { white-space: nowrap; }
@@ -165,7 +175,7 @@ td:nth-child(3) { min-width: 7rem; }
 .share-result { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: start; border-top: 1px solid var(--line); padding-top: 1rem; }
 #qr { margin: 0; padding: 1.25rem; }
 @media (min-width: 851px) {
-  nav { position: sticky; top: 1rem; }
+  nav { position: sticky; top: var(--portal-offset); }
   #measurements { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 650px) {

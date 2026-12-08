@@ -2,7 +2,7 @@ import { icon } from "./interface.js";
 import { paginator } from "./pagination.js";
 import { retrievePatient } from "./fhir.js";
 import { resourceTypes, metrics, measurementHistory, measurementNumber, measurementUnit, measurementValue, observationValue,
-  capitalizeLabel, patientName, description, statusText, eventDate, dateNumber, displayDate, newestFirst, codingList } from "./clinical.js";
+  capitalizeLabel, patientName, description, statusText, eventDate, dateNumber, displayDate, displayTimestamp, newestFirst, codingList } from "./clinical.js";
 import { trendChart } from "./chart.js";
 import { createHealthLink } from "./share.js";
 
@@ -36,7 +36,7 @@ function navigate(focus = false) {
     if (link.hash === "#" + active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  if (focus && views.includes(hash)) {
+  if (focus && !byId("portal").hidden && (views.includes(hash) || !hash)) {
     const section = byId(active);
     section.focus({ preventScroll: true });
     section.scrollIntoView({ block: "start", behavior: "instant" });
@@ -52,6 +52,12 @@ function optionList(id, items) {
 }
 
 function installNavigation() {
+  const header = document.querySelector(".top");
+  const measureHeader = () => {
+    document.documentElement.style.setProperty("--header-height", header.getBoundingClientRect().height + "px");
+  };
+  measureHeader();
+  new ResizeObserver(measureHeader).observe(header);
   optionList("record-type", labels);
   optionList("timeline-type", { all: "All categories", ...labels });
   optionList("explorer-type", { all: "All resources", Patient: "Patient", ...labels });
@@ -141,7 +147,7 @@ function renderOverview() {
     const symbols = { bp: "pulse", heart: "pulse", height: "ruler", weight: "scale", bmi: "scale", hdl: "drop", ldl: "drop", a1c: "drop" };
     heading.prepend(icon(symbols[key]));
     const value = node("div", latest ? measurementNumber(latest, metric) : unavailable, latest ? "value" : "no-measurement");
-    if (latest?.unit) value.append(latest.unit === "%" ? "" : " ", node("span", measurementUnit(latest), "unit"));
+    if (latest?.unit) value.append(latest.unit === "%" ? "" : " ", node("span", measurementUnit(latest, metric), "unit"));
     card.append(heading, value);
     if (latest) card.append(node("p", displayDate(latest.date), "muted measurement-date"));
     return card;
@@ -157,7 +163,7 @@ function renderOverview() {
     "FHIR version": fhirVersion(record.version),
     "Resources retrieved": String(total),
     "Resource types retrieved": [patient && "Patient", ...successful.filter(([, result]) => result.resources.length).map(([type]) => type)].filter(Boolean).join(", ") || "None returned",
-    "Last successful retrieval": times.length ? new Date(Math.max(...times)).toLocaleString() : "Unavailable"
+    "Last successful retrieval": times.length ? displayTimestamp(Math.max(...times)) : "Unavailable"
   });
   const warnings = [patient ? "" : "Patient demographics could not be retrieved.", scopeNotice(Object.keys(resourceTypes))].filter(Boolean).join(" ");
   const retrieval = !patient && !successful.length ? "Retrieval failed" : warnings ? "Retrieval incomplete" : "Connected · Retrieval complete";
@@ -206,9 +212,10 @@ function connectionDetails(server, version) {
       feedback.textContent = "Endpoint selected. Use your device’s copy command.";
     }
   });
-  const actions = node("div", null, "actions");
-  actions.append(copy, feedback);
-  panel.append(node("summary", "Technical details"), protocols, label, actions);
+  const controls = node("div", null, "endpoint-controls");
+  feedback.classList.add("endpoint-feedback");
+  controls.append(label, copy, feedback);
+  panel.append(node("summary", "Technical details"), protocols, controls);
   return panel;
 }
 
@@ -465,8 +472,8 @@ async function start() {
     renderExplorer();
     renderSharing();
     byId("portal").hidden = false;
-    navigate();
     notify("");
+    navigate(views.includes(location.hash.slice(1)));
   } catch {
     notify("The patient record could not be loaded. Sign out and launch the portal to try again.");
   }
