@@ -21,8 +21,12 @@ export function description(resource) {
       || resource.medicationReference?.display || resource.resourceType;
 }
 
+export function capitalizeLabel(value) {
+  return value ? value[0].toLocaleUpperCase() + value.slice(1) : "";
+}
+
 export function statusText(resource) {
-  return codeText(resource.clinicalStatus) || resource.status || "";
+  return capitalizeLabel(codeText(resource.clinicalStatus) || resource.status || "");
 }
 
 export function eventDate(resource) {
@@ -137,7 +141,10 @@ export function formatMeasurement(value, point, metric) {
     if (unit === "mmol/l") decimals = 2;
   }
   if (metric === metrics.a1c && unit === "%") decimals = 1;
-  return decimals === undefined ? String(value) : new Intl.NumberFormat(undefined, {
+  if (decimals === undefined) {
+    return new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6, useGrouping: false }).format(value);
+  }
+  return new Intl.NumberFormat(undefined, {
     minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: false
   }).format(value);
 }
@@ -147,19 +154,33 @@ export function measurementNumber(point, metric) {
   return point.second === undefined ? first : first + "/" + formatMeasurement(point.second, point, metric);
 }
 
+export function measurementUnit(point) {
+  const labels = { "mm[hg]": "mmHg", "kg/m2": "kg/m²", "kg/m^2": "kg/m²" };
+  return labels[point.unit.toLowerCase()] || point.unit;
+}
+
 export function measurementValue(point, metric) {
   const value = measurementNumber(point, metric);
   if (point.unit === "%") return value + point.unit;
-  return [value, point.unit].filter(Boolean).join(" ");
+  return [value, measurementUnit(point)].filter(Boolean).join(" ");
 }
 
 export function observationValue(item) {
   const metric = Object.values(metrics).find(candidate => matches(item.code, candidate.alternatives || [candidate.code]));
   const value = quantity(item.valueQuantity);
-  if (value) return measurementValue(value, metric);
+  if (value) return observationQuantity(item.code, item.valueQuantity, value, metric);
   return item.valueString || codeText(item.valueCodeableConcept)
     || item.component?.map(component => {
       const part = quantity(component.valueQuantity);
-      return part ? codeText(component.code) + ": " + measurementValue(part, metric) : "";
+      return part ? codeText(component.code) + ": " + observationQuantity(component.code, component.valueQuantity, part, metric) : "";
     }).filter(Boolean).join(" · ") || "";
+}
+
+function observationQuantity(code, source, point, metric) {
+  // LOINC 72514-3 explicitly identifies a 0–10 verbal numeric pain rating.
+  if (matches(code, ["72514-3"]) && !source.comparator && point.value >= 0 && point.value <= 10) {
+    const score = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, useGrouping: false }).format(point.value);
+    return score + " / 10";
+  }
+  return (source.comparator || "") + measurementValue(point, metric);
 }
