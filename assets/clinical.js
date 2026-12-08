@@ -42,12 +42,18 @@ export function dateNumber(date) {
 export function displayDate(date) {
   if (!Number.isFinite(dateNumber(date))) return "Date unavailable";
   if (date.length < 10) return date;
-  return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })
-    .format(new Date(date.slice(0, 10)));
+  // A calendar date has no time zone. A timestamp describes an instant.
+  const calendarDate = date.length === 10;
+  return new Intl.DateTimeFormat(undefined, {
+    year: "numeric", month: "short", day: "numeric",
+    ...(calendarDate ? { timeZone: "UTC" } : {})
+  }).format(new Date(date));
 }
 
 export function newestFirst(a, b) {
-  return (dateNumber(eventDate(b)) || -Infinity) - (dateNumber(eventDate(a)) || -Infinity);
+  const aDate = dateNumber(eventDate(a));
+  const bDate = dateNumber(eventDate(b));
+  return (Number.isFinite(bDate) ? bDate : -Infinity) - (Number.isFinite(aDate) ? aDate : -Infinity);
 }
 
 export function codingList(resource) {
@@ -63,7 +69,8 @@ export const metrics = {
   weight: { label: "Weight", code: "29463-7" },
   bmi: { label: "BMI", code: "39156-5" },
   hdl: { label: "HDL cholesterol", code: "2085-9" },
-  ldl: { label: "LDL cholesterol", code: "13457-7", alternatives: ["18262-6", "13457-7"] }
+  ldl: { label: "LDL cholesterol", code: "13457-7", alternatives: ["18262-6", "13457-7"] },
+  a1c: { label: "HbA1c", code: "4548-4", alternatives: ["4548-4", "17856-6", "59261-8"] }
 };
 
 const invalidStatuses = new Set(["cancelled", "entered-in-error", "registered", "unknown"]);
@@ -118,16 +125,41 @@ export function measurementHistory(observations, metric) {
   return points.sort((a, b) => (dateNumber(b.date) || -Infinity) - (dateNumber(a.date) || -Infinity));
 }
 
-export function measurementValue(point) {
-  return [point.second === undefined ? point.value : point.value + "/" + point.second, point.unit].filter(value => value !== "").join(" ");
+// Precision rules apply to display strings only, once the unit is known.
+export function formatMeasurement(value, point, metric) {
+  const unit = point.unitKey.toLowerCase();
+  let decimals;
+  if (["bpm", "beats/min", "{beats}/min", "mmhg", "mm[hg]", "/min"].includes(unit)) decimals = 0;
+  if (["cm", "kg", "kg/m2", "kg/m²", "kg/m^2"].includes(unit)) decimals = 1;
+  if (metric === metrics.height && unit === "m") decimals = 2;
+  if ([metrics.hdl, metrics.ldl].includes(metric)) {
+    if (unit === "mg/dl") decimals = 1;
+    if (unit === "mmol/l") decimals = 2;
+  }
+  if (metric === metrics.a1c && unit === "%") decimals = 1;
+  return decimals === undefined ? String(value) : new Intl.NumberFormat(undefined, {
+    minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: false
+  }).format(value);
+}
+
+export function measurementNumber(point, metric) {
+  const first = formatMeasurement(point.value, point, metric);
+  return point.second === undefined ? first : first + "/" + formatMeasurement(point.second, point, metric);
+}
+
+export function measurementValue(point, metric) {
+  const value = measurementNumber(point, metric);
+  if (point.unit === "%") return value + point.unit;
+  return [value, point.unit].filter(Boolean).join(" ");
 }
 
 export function observationValue(item) {
+  const metric = Object.values(metrics).find(candidate => matches(item.code, candidate.alternatives || [candidate.code]));
   const value = quantity(item.valueQuantity);
-  if (value) return measurementValue(value);
+  if (value) return measurementValue(value, metric);
   return item.valueString || codeText(item.valueCodeableConcept)
     || item.component?.map(component => {
       const part = quantity(component.valueQuantity);
-      return part ? codeText(component.code) + ": " + measurementValue(part) : "";
+      return part ? codeText(component.code) + ": " + measurementValue(part, metric) : "";
     }).filter(Boolean).join(" · ") || "";
 }

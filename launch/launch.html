@@ -5,21 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Choose a patient | HealthBridge</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 40rem; line-height: 1.4; }
-    button { font: inherit; padding: 0.5rem 0.9rem; }
-    .error { color: #8a1f1f; }
-  </style>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <script type="module" src="../assets/interface.js"></script>
 </head>
 <body>
-  <main>
+  <header class="top"><div class="top-inner">
+    <a href="../" class="brand"><img src="../assets/logo.svg" alt="" width="38" height="38">HealthBridge</a>
+    <button type="button" id="theme" class="secondary icon-button" aria-label="Switch theme"></button>
+  </div></header>
+  <main class="utility"><section class="card">
     <h1>Choose a patient</h1>
-    <p>Search the SMART sandbox and pick one sample patient. This app then signs in as that person.</p>
-    <p><button id="browse" type="button">Browse patients</button></p>
-    <p id="status"></p>
-    <p id="error" class="error"></p>
-    <p><a href="../">Back to the app</a></p>
-  </main>
+    <p>Choose a synthetic patient from the SMART Health IT R4 sandbox. Select one patient in the browser window and submit your selection to start SMART sign-in.</p>
+    <p><button id="browse" class="primary" type="button">Browse patients</button></p>
+    <p id="status" role="status"></p>
+    <p id="error" role="alert" class="error"></p>
+    <p><a class="button secondary" href="../">Return to HealthBridge</a></p>
+  </section></main>
+  <footer><span>© 2026 HealthBridge · Yazen Jabari</span><a href="../health.html">System status</a></footer>
   <script>
     var pickerOrigin = "https://patient-browser.smarthealthit.org";
 

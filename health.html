@@ -4,12 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Health Check | HealthBridge</title>
+  <link rel="stylesheet" href="./assets/styles.css">
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
+  <script type="module" src="./assets/interface.js"></script>
 </head>
 <body>
-  <main>
-    <h1>Health Check</h1>
-    <p>OK. HealthBridge static hosting is responding.</p>
-    <p><a href="./">Back to the app</a></p>
-  </main>
+  <header class="top"><div class="top-inner">
+    <a href="./" class="brand"><img src="./assets/logo.svg" alt="" width="38" height="38">HealthBridge</a>
+    <button type="button" id="theme" class="secondary icon-button" aria-label="Switch theme"></button>
+  </div></header>
+  <main class="utility"><section class="card">
+    <h1>System status</h1>
+    <p class="status status-good">Static hosting is responding</p>
+    <p>This page confirms that HealthBridge’s static files are available. SMART sign-in, the FHIR sandbox, and sharing services operate separately.</p>
+    <p><a class="button primary" href="./">Return to HealthBridge</a></p>
+  </section></main>
+  <footer><span>© 2026 HealthBridge · Yazen Jabari</span><a href="./health.html">System status</a></footer>
 </body>
 </html>

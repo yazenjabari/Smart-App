@@ -2,7 +2,7 @@
 
 **Connecting patients, data, and healthcare.**
 
-HealthBridge is a patient-facing SMART on FHIR portal built for **HL7 Break the Code Fall 2026**. Health information often lives in separate systems. HealthBridge demonstrates how an authorized application can organize patient data from a FHIR server into a readable record, trends, and an encrypted shareable summary.
+HealthBridge is an independent educational SMART on FHIR portal by **Yazen Jabari**, developed as part of **HL7 Break the Code Fall 2026**. Health information often lives in separate systems. HealthBridge demonstrates how an authorized application can organize patient data from a FHIR server into a readable record, trends, and an encrypted shareable summary.
 
 [Live application](https://yazenjabari.github.io/Smart-App/) · [GitHub repository](https://github.com/yazenjabari/Smart-App)
 
@@ -10,8 +10,8 @@ HealthBridge is a patient-facing SMART on FHIR portal built for **HL7 Break the 
 
 1. Open the live application and select **Launch Patient Portal**. The SMART Health IT R4 sandbox opens a patient selection screen. Choose a synthetic patient, select **Login**, then select **Approve** on the authorization screen if prompted. Alternatively, open **Browse sample patients** from the landing page, allow its popup, and submit one synthetic patient.
 2. After the sandbox redirects to HealthBridge, open **Overview** to see demographics, latest measurements, and the status of the FHIR requests.
-3. Use **Health Records** to switch clinical resource categories and search returned records. Open **Health Analytics** and choose a measurement. A plot appears when there are at least two distinct timestamps with comparable units. Use **Patient Timeline** to filter events, including records without known dates.
-4. In **FHIR Explorer**, filter by resource type or search by description, ID, or code. Expand an item to see terminology and formatted FHIR JSON.
+3. Use **Health Records** to switch clinical resource categories and search returned records. The record table, measurement history, timeline, and Explorer offer 10, 25, or 50 entries per page. Open **Health Analytics** and choose a measurement. A plot appears when there are at least two distinct timestamps with comparable units. Use **Patient Timeline** to filter events, including records without known dates.
+4. In **FHIR Explorer**, filter by resource type or search by description, ID, or code. Expand an item to see terminology and syntax-highlighted FHIR JSON. Use **Copy JSON** to copy the resource as retrieved.
 5. In **Share Health Information**, review the sharing notice and select **Create Health Link**. Open the viewer, copy the viewer URL, or scan the QR code from another device. Verify that the viewer opens the same synthetic patient summary.
 6. Select **Sign out** and confirm the landing page returns. The light or dark theme preference remains available the next time you visit.
 
@@ -39,7 +39,8 @@ The app uses HTML, CSS, JavaScript modules, GitHub Pages, SMART App Launch and O
 | `assets/fhir.js` | Patient read, bounded searches, and server metadata |
 | `assets/clinical.js`, `assets/chart.js` | FHIR field interpretation and lightweight chart rendering |
 | `assets/share.js` | IPS document generation, encryption, and hosting |
-| `assets/styles.css`, `assets/logo.svg` | Responsive themes and HealthBridge branding |
+| `assets/styles.css`, `assets/logo.svg`, `assets/icons.svg` | Responsive themes and HealthBridge branding |
+| `assets/interface.js`, `assets/pagination.js` | Shared theme, icons, and client-side pagination controls |
 | `health.html`, `.nojekyll` | Hosting smoke check and static Pages configuration |
 
 For GitHub Pages deployment, select **Deploy from a branch** under **Settings → Pages**, then choose **main** and **/(root)**. Keep the existing launch and callback files at the project root. For local static inspection, serve the repository over HTTP, for example with `python3 -m http.server 3000`. Sandbox sign-in also depends on the redirect URL accepted by the external sandbox.
@@ -49,7 +50,8 @@ For GitHub Pages deployment, select **Deploy from a branch** under **Settings �
 - HealthBridge is an educational demonstration for **synthetic sandbox records only**. It does not offer clinical advice or claim formal IPS conformance, production security, or HIPAA compliance.
 - The app relies on external sandbox, CDN, demo hosting, and viewer availability. Anyone with a working generated link or QR code can use the key it carries to access the shared summary.
 - Each clinical search requests 50 entries per page and follows up to five pages. Server paging, incomplete fields, unresolvable external references, and sparse historical data can limit what the dashboard or shared summary contains. Sharing is blocked after failed or partial reads and indicates when the page limit was reached.
-- Measurements use recorded values and units. The app does not calculate missing clinical values or convert units for charting. Separate systolic and diastolic readings are paired only when their effective timestamp and encounter match unambiguously.
+- Date-only FHIR values keep their original calendar date. Timestamps are displayed in the browser’s local time zone, so another viewer using UTC or another time zone may show a different date near midnight. The Explorer and shared summary retain the original dates and offsets.
+- Measurements use recorded values and units. The interface applies unit-aware display precision while the raw FHIR JSON and shared summary preserve the retrieved values. The app does not calculate missing clinical values or convert units for charting. Separate systolic and diastolic readings are paired only when their effective timestamp and encounter match unambiguously.
 - The IPS builder uses the available sandbox data and a simplified Composition. It has not been validated against an IPS profile.
 
 ## Attribution
