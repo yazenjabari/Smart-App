@@ -1,5 +1,7 @@
+import { icon } from "./interface.js";
+import { paginator } from "./pagination.js";
 import { retrievePatient } from "./fhir.js";
-import { resourceTypes, metrics, measurementHistory, measurementValue, observationValue,
+import { resourceTypes, metrics, measurementHistory, measurementNumber, measurementValue, observationValue,
   patientName, description, statusText, eventDate, dateNumber, displayDate, newestFirst, codingList } from "./clinical.js";
 import { trendChart } from "./chart.js";
 import { createHealthLink } from "./share.js";
@@ -26,22 +28,6 @@ function notify(text) {
   byId("notice").hidden = !text;
 }
 
-function setTheme(dark) {
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  byId("theme").setAttribute("aria-pressed", String(dark));
-}
-
-function installTheme() {
-  let preference;
-  try { preference = localStorage.getItem("healthbridge-theme"); } catch {}
-  setTheme(preference ? preference === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
-  byId("theme").addEventListener("click", () => {
-    const dark = document.documentElement.dataset.theme !== "dark";
-    setTheme(dark);
-    try { localStorage.setItem("healthbridge-theme", dark ? "dark" : "light"); } catch {}
-  });
-}
-
 function navigate(focus = false) {
   const hash = location.hash.slice(1);
   const active = views.includes(hash) ? hash : "overview";
@@ -50,7 +36,11 @@ function navigate(focus = false) {
     if (link.hash === "#" + active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  if (focus && views.includes(hash)) byId(active).focus();
+  if (focus && views.includes(hash)) {
+    const section = byId(active);
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ block: "start", behavior: "instant" });
+  }
 }
 
 function optionList(id, items) {
@@ -66,13 +56,19 @@ function installNavigation() {
   optionList("timeline-type", { all: "All categories", ...labels });
   optionList("explorer-type", { all: "All resources", Patient: "Patient", ...labels });
   optionList("metric", Object.fromEntries(Object.entries(metrics).map(([key, item]) => [key, item.label])));
-  byId("record-type").addEventListener("change", renderRecords);
-  byId("record-search").addEventListener("input", renderRecords);
-  byId("timeline-type").addEventListener("change", renderTimeline);
-  byId("explorer-type").addEventListener("change", renderExplorer);
-  byId("explorer-search").addEventListener("input", renderExplorer);
-  byId("metric").addEventListener("change", renderAnalytics);
+  const resetOn = (id, event, pager, render) => {
+    byId(id).addEventListener(event, () => { pager.reset(); render(); });
+  };
+  resetOn("record-type", "change", pagers.records, renderRecords);
+  resetOn("record-search", "input", pagers.records, renderRecords);
+  resetOn("timeline-type", "change", pagers.timeline, renderTimeline);
+  resetOn("explorer-type", "change", pagers.explorer, renderExplorer);
+  resetOn("explorer-search", "input", pagers.explorer, renderExplorer);
+  resetOn("metric", "change", pagers.analytics, renderAnalytics);
   window.addEventListener("hashchange", () => navigate(true));
+  byId("portal-nav").addEventListener("click", event => {
+    if (event.target.closest("a")?.hash === location.hash) navigate(true);
+  });
 }
 
 function table(headers, rows) {
@@ -88,7 +84,10 @@ function table(headers, rows) {
   const body = element.createTBody();
   rows.forEach(row => {
     const item = body.insertRow();
-    row.forEach(value => item.append(node("td", value ?? "Unavailable")));
+    row.forEach(value => {
+      const cell = item.insertCell();
+      cell.append(value instanceof Node ? value : (value ?? "Not available"));
+    });
   });
   container.append(element);
   return container;
@@ -107,7 +106,9 @@ function scopeNotice(types) {
 
 function age(birthDate) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate || "") || !Number.isFinite(dateNumber(birthDate))) return "Unavailable";
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map(part => String(part).padStart(2, "0")).join("-");
   if (birthDate > today) return "Unavailable";
   const years = Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4)) - Number(today.slice(5) < birthDate.slice(5));
   return years + " years";
@@ -134,10 +135,15 @@ function renderOverview() {
   setText("measurement-status", scopeNotice(["Observation"]));
   byId("measurements").replaceChildren(...Object.entries(metrics).map(([key, metric]) => {
     const latest = histories[key][0];
-    const card = node("article", null, "card");
-    const unavailable = searches.Observation.status === "failed" ? "Unavailable" : "No value returned";
-    card.append(node("h3", metric.label), node("div", latest ? measurementValue(latest) : unavailable, "value"));
-    if (latest) card.append(node("p", displayDate(latest.date), "muted"));
+    const card = node("article", null, "card metric-card");
+    const unavailable = searches.Observation.status === "failed" ? "Not available" : "No measurement returned";
+    const heading = node("h3", metric.label);
+    const symbols = { bp: "pulse", heart: "pulse", height: "ruler", weight: "scale", bmi: "scale", hdl: "drop", ldl: "drop", a1c: "drop" };
+    heading.prepend(icon(symbols[key]));
+    const value = node("div", latest ? measurementNumber(latest, metric) : unavailable, latest ? "value" : "no-measurement");
+    if (latest?.unit) value.append(latest.unit === "%" ? "" : " ", node("span", latest.unit, "unit"));
+    card.append(heading, value);
+    if (latest) card.append(node("p", displayDate(latest.date), "muted measurement-date"));
     return card;
   }));
   const successful = Object.entries(searches).filter(([, result]) => result.status !== "failed");
@@ -146,15 +152,28 @@ function renderOverview() {
   const details = node("dl", null, "metrics");
   definitionList(details, {
     "SMART authorization": "Authorized patient session",
-    "FHIR server": record.server,
+    "FHIR server": new URL(record.server).hostname === "launch.smarthealthit.org"
+      ? "SMART Health IT R4 Sandbox" : new URL(record.server).hostname,
     "FHIR version": record.version || "Metadata unavailable",
     "Resources retrieved": String(total),
     "Types returned": [patient && "Patient", ...successful.filter(([, result]) => result.resources.length).map(([type]) => type)].filter(Boolean).join(", ") || "None returned",
     "Last successful retrieval": times.length ? new Date(Math.max(...times)).toLocaleString() : "Unavailable"
   });
   const warnings = [patient ? "" : "Patient demographics could not be retrieved.", scopeNotice(Object.keys(resourceTypes))].filter(Boolean).join(" ");
-  byId("connection").replaceChildren(details);
+  const retrieval = !patient && !successful.length ? "Retrieval failed" : warnings ? "Retrieval incomplete" : "Connected · Retrieval complete";
+  const indicator = node("p", retrieval, "status " + (warnings ? "status-attention" : "status-good"));
+  const technical = node("details", null, "technical");
+  technical.append(node("summary", "Technical details"), node("code", record.server));
+  byId("connection").replaceChildren(indicator, details, technical);
   if (warnings) byId("connection").append(node("p", warnings, "callout"));
+}
+
+function statusBadge(resource) {
+  const text = statusText(resource);
+  if (!text) return "Not available";
+  const state = resource.clinicalStatus?.coding?.[0]?.code || resource.status;
+  const tone = ["active", "final", "completed"].includes(state) ? "status-good" : "";
+  return node("span", text, "status record-status " + tone);
 }
 
 function renderRecords() {
@@ -166,9 +185,10 @@ function renderRecords() {
   setText("record-status", scopeNotice([type]) || (resources.length ? matches.length + " matching records." : "The server returned no records in this category."));
   const list = byId("record-list");
   list.replaceChildren();
-  if (matches.length) {
+  const page = pagers.records.slice(matches);
+  if (page.length) {
     list.append(table(["Clinical record", "Status", "Date", ...(type === "Observation" ? ["Value"] : [])],
-      matches.map(item => [description(item), statusText(item) || "Unavailable", displayDate(eventDate(item)),
+      page.map(item => [description(item), statusBadge(item), displayDate(eventDate(item)),
         ...(type === "Observation" ? [observationValue(item) || "Unavailable"] : [])])));
   } else if (query && resources.length && status !== "failed") list.append(node("p", "No retrieved records match the search."));
 }
@@ -181,6 +201,7 @@ function renderAnalytics() {
   trend.replaceChildren();
   const notice = scopeNotice(["Observation"]);
   if (!history.length) {
+    pagers.analytics.slice([]);
     setText("analytics-status", notice || "No valid measurement was returned for this selection.");
     return;
   }
@@ -188,13 +209,17 @@ function renderAnalytics() {
   const enough = new Set(comparable.map(point => dateNumber(point.date))).size >= 2;
   setText("analytics-status", [notice, enough ? "" : "At least two distinct dates with comparable values are needed for a trend."].filter(Boolean).join(" "));
   const card = node("div", null, "card");
-  card.append(node("h2", "Latest recorded value"), node("p", measurementValue(history[0]) + " · " + displayDate(history[0].date)));
+  card.append(node("h2", "Latest recorded value"), node("p", measurementValue(history[0], metrics[key]) + " · " + displayDate(history[0].date)));
   if (enough) {
-    card.append(trendChart(comparable, metrics[key].label));
-    if (key === "bp") card.append(node("p", "Solid line: systolic · Dashed line: diastolic"));
+    card.append(trendChart(comparable, metrics[key]));
+    if (key === "bp") {
+      const legend = node("div", null, "chart-legend");
+      legend.append(node("span", "Systolic", "legend-first"), node("span", "Diastolic", "legend-second"));
+      card.append(legend);
+    }
   }
   trend.append(card, node("h2", "Measurement history"),
-    table(["Measurement date", "Recorded value"], history.map(point => [displayDate(point.date), measurementValue(point)])));
+    table(["Measurement date", "Recorded value"], pagers.analytics.slice(history).map(point => [displayDate(point.date), measurementValue(point, metrics[key])])));
 }
 
 function selectedTypes(id) {
@@ -211,17 +236,44 @@ function renderTimeline() {
   setText("timeline-status", scopeNotice(types) || (events.length ? events.length + " retrieved events." : "No events were returned for this selection."));
   const container = byId("events");
   container.replaceChildren();
-  for (const [title, items] of [["Dated events", dated], ["Date unavailable", undated]]) {
+  const page = pagers.timeline.slice([...dated, ...undated]);
+  for (const [title, items] of [
+    ["Dated events", page.filter(item => Number.isFinite(dateNumber(eventDate(item))))],
+    ["Date unavailable", page.filter(item => !Number.isFinite(dateNumber(eventDate(item))))]
+  ]) {
     if (!items.length) continue;
     const list = node("ul", null, "event-list");
     for (const resource of items) {
       const row = node("li");
-      row.append(node("strong", description(resource)), node("span",
-        [displayDate(eventDate(resource)), labels[resource.resourceType], resource.resourceType].join(" · "), "muted"));
+      const symbols = { Observation: "pulse", Condition: "records", MedicationRequest: "records", AllergyIntolerance: "drop", Immunization: "sharing" };
+      const metadata = node("span", [displayDate(eventDate(resource)), labels[resource.resourceType]].join(" · "), "muted");
+      metadata.prepend(icon(symbols[resource.resourceType]));
+      row.append(metadata, node("strong", description(resource)));
+      const value = observationValue(resource);
+      if (value) row.append(node("span", value));
       list.append(row);
     }
     container.append(node("h2", title), list);
   }
+}
+
+// JSON highlighting uses text nodes so strings from FHIR are never interpreted as HTML.
+function highlightedJson(json) {
+  const pre = node("pre");
+  pre.tabIndex = 0;
+  pre.setAttribute("aria-label", "FHIR resource JSON");
+  const tokens = /"(?:\\.|[^"\\])*"(?=\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  let cursor = 0;
+  for (const match of json.matchAll(tokens)) {
+    const token = match[0];
+    const end = match.index + token.length;
+    pre.append(json.slice(cursor, match.index));
+    const kind = token.startsWith('"') ? (/^\s*:/.test(json.slice(end)) ? "key" : "string") : "literal";
+    pre.append(node("span", token, "json-" + kind));
+    cursor = end;
+  }
+  pre.append(json.slice(cursor));
+  return pre;
 }
 
 function renderExplorer() {
@@ -235,21 +287,52 @@ function renderExplorer() {
     .join(" ").toLowerCase().includes(query));
   const patientError = !record.patient && (selected === "Patient" || selected === "all") ? "Patient demographics could not be retrieved." : "";
   setText("explorer-status", [scopeNotice(types), patientError, matches.length + " matching resources."].filter(Boolean).join(" "));
-  byId("resources").replaceChildren(...matches.map(item => {
+  byId("resources").replaceChildren(...pagers.explorer.slice(matches).map(item => {
     const details = node("details");
-    details.append(node("summary", description(item) + " · " + item.resourceType + " / " + (item.id || "ID unavailable")));
+    details.className = "resource-card";
+    const heading = node("summary");
+    heading.append(node("strong", description(item)), node("span", item.resourceType, "status"),
+      node("code", item.id || "ID unavailable"));
+    details.append(heading);
     const codes = codingList(item);
     if (codes.length) {
-      const list = node("ul");
-      codes.forEach(code => list.append(node("li", [code.display, code.code, code.system].filter(Boolean).join(" · "))));
+      const list = node("ul", null, "terminology");
+      codes.forEach(code => {
+        const item = node("li");
+        if (code.display) item.append(node("span", code.display));
+        if (code.code) item.append(node("code", code.code));
+        if (code.system) item.append(node("span", code.system, "muted"));
+        list.append(item);
+      });
       details.append(list);
     }
     details.addEventListener("toggle", () => {
       // Only serialize the resource itself; the SMART client and its state never enter the explorer.
       if (details.open && !details.querySelector("pre")) {
-        const pre = node("pre", JSON.stringify(item, null, 2));
-        pre.tabIndex = 0;
-        details.append(pre);
+        const json = JSON.stringify(item, null, 2);
+        const pre = highlightedJson(json);
+        const copy = node("button", "Copy JSON", "secondary");
+        copy.type = "button";
+        copy.prepend(icon("copy"));
+        const feedback = node("span", null, "muted");
+        feedback.setAttribute("role", "status");
+        copy.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(json);
+            feedback.textContent = "JSON copied.";
+          } catch {
+            const range = document.createRange();
+            range.selectNodeContents(pre);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            pre.focus();
+            feedback.textContent = "JSON selected. Use your device’s copy command.";
+          }
+        });
+        const actions = node("div", null, "actions");
+        actions.append(copy, feedback);
+        details.append(actions, pre);
       }
     });
     return details;
@@ -345,7 +428,12 @@ async function start() {
   }
 }
 
-installTheme();
+const pagers = {
+  records: paginator(byId("records-pages"), "Records", renderRecords),
+  analytics: paginator(byId("analytics-pages"), "Measurements", renderAnalytics),
+  timeline: paginator(byId("timeline-pages"), "Timeline", renderTimeline),
+  explorer: paginator(byId("explorer-pages"), "FHIR resources", renderExplorer)
+};
 installNavigation();
 installSharing();
 byId("sign-out").addEventListener("click", () => {

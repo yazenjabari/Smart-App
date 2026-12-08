@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./assets/styles.css">
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+  <script type="module" src="./assets/interface.js"></script>
   <script type="module" src="./assets/app.js"></script>
 </head>
 <body>
@@ -16,8 +17,8 @@
   <header class="top"><div class="top-inner">
     <a href="./" class="brand"><img src="./assets/logo.svg" alt="" width="38" height="38">HealthBridge</a>
     <div class="actions">
-      <button type="button" id="theme" class="secondary" aria-pressed="false">Dark theme</button>
-      <button type="button" id="sign-out" class="secondary" hidden>Sign out</button>
+      <button type="button" id="theme" class="secondary icon-button" aria-label="Switch theme"></button>
+      <button type="button" id="sign-out" data-icon="exit" class="secondary" hidden>Sign out</button>
     </div>
   </div></header>
   <main id="main" tabindex="-1">
@@ -25,7 +26,7 @@
     <div id="public">
       <section class="hero">
         <div>
-          <p class="eyebrow">HL7 Break the Code · Fall 2026</p>
+          <p class="eyebrow">Healthcare interoperability</p>
           <h1>Connecting patients, data, and healthcare.</h1>
           <p class="intro">Health information often lives in separate systems. HealthBridge uses open healthcare standards to bring a patient’s record into one portal and make a summary easy to share.</p>
           <div class="actions"><a class="button primary" href="./launch.html">Launch Patient Portal <span aria-hidden="true">↗</span></a><a class="button secondary" href="https://github.com/yazenjabari/Smart-App">View source</a></div>
@@ -51,7 +52,7 @@
     </div>
     <div id="portal" class="portal" hidden>
       <nav aria-label="Patient portal" id="portal-nav">
-        <a href="#overview" aria-current="page">Overview</a><a href="#records">Health Records</a><a href="#analytics">Health Analytics</a><a href="#timeline">Patient Timeline</a><a href="#explorer">FHIR Explorer</a><a href="#sharing">Share Health Information</a>
+        <a href="#overview" data-icon="overview" aria-current="page">Overview</a><a href="#records" data-icon="records">Health Records</a><a href="#analytics" data-icon="analytics">Health Analytics</a><a href="#timeline" data-icon="timeline">Patient Timeline</a><a href="#explorer" data-icon="explorer">FHIR Explorer</a><a href="#sharing" data-icon="sharing">Share Health Information</a>
       </nav>
       <div class="dashboard">
         <section id="overview" class="view" tabindex="-1">
@@ -63,22 +64,22 @@
         <section id="records" class="view" tabindex="-1" hidden>
           <h1>Health Records</h1><p class="muted">Browse the records returned for this patient.</p>
           <div class="filters"><label>Resource type<select id="record-type"></select></label><label>Search records<input id="record-search" type="search" placeholder="Clinical name or status"></label></div>
-          <p id="record-status" class="muted" role="status"></p><div id="record-list"></div>
+          <p id="record-status" class="muted" role="status"></p><div id="record-list"></div><div id="records-pages" hidden></div>
         </section>
         <section id="analytics" class="view" tabindex="-1" hidden>
           <h1>Health Analytics</h1><p class="muted">Trends use recorded observations with usable dates and comparable units.</p>
           <div class="filters"><label>Measurement<select id="metric"></select></label></div>
-          <p id="analytics-status" class="muted" role="status"></p><div id="trend"></div>
+          <p id="analytics-status" class="muted" role="status"></p><div id="trend"></div><div id="analytics-pages" hidden></div>
         </section>
         <section id="timeline" class="view" tabindex="-1" hidden>
           <h1>Patient Timeline</h1><p class="muted">Clinical events ordered by recorded date, with undated records grouped below.</p>
           <div class="filters"><label>Category<select id="timeline-type"></select></label></div>
-          <p id="timeline-status" class="muted" role="status"></p><div id="events"></div>
+          <p id="timeline-status" class="muted" role="status"></p><div id="events"></div><div id="timeline-pages" hidden></div>
         </section>
         <section id="explorer" class="view" tabindex="-1" hidden>
           <h1>FHIR Explorer</h1><p class="muted">FHIR resources are standardized records. Expand a result to inspect its terminology and original response JSON.</p>
           <div class="filters"><label>Resource type<select id="explorer-type"></select></label><label>Search resources<input id="explorer-search" type="search" placeholder="Description, ID or code"></label></div>
-          <p id="explorer-status" class="muted" role="status"></p><div id="resources"></div>
+          <p id="explorer-status" class="muted" role="status"></p><div id="resources"></div><div id="explorer-pages" hidden></div>
         </section>
         <section id="sharing" class="view" tabindex="-1" hidden>
           <h1>Share Health Information</h1>
@@ -87,11 +88,11 @@
             <p>Share this sandbox patient’s demographics and the retrieved problems, allergies, medications, immunizations, and results. The browser encrypts the document before uploading it to the public <strong>api.vaxx.link</strong> demo service.</p>
             <p class="callout">Anyone with the generated link or QR code may be able to read the summary. Use synthetic sandbox records only.</p>
             <p id="share-coverage" class="muted"></p>
-            <button class="primary" id="share" type="button" disabled>Create Health Link</button>
+            <button class="primary" id="share" data-icon="sharing" type="button" disabled>Create Health Link</button>
             <p id="share-status" role="status"></p>
-            <div id="share-result" hidden>
-              <label>Viewer link<input id="share-link" readonly></label>
-              <div class="actions"><button id="copy" class="secondary" type="button">Copy link</button><a id="viewer" class="button secondary" target="_blank" rel="noopener noreferrer">Open viewer ↗</a></div>
+            <div id="share-result" class="share-result" hidden>
+              <div class="share-actions"><label>Viewer link<input id="share-link" readonly></label>
+              <div class="actions"><button id="copy" data-icon="copy" class="secondary" type="button">Copy link</button><a id="viewer" data-icon="open" class="button secondary" target="_blank" rel="noopener noreferrer">Open viewer</a></div></div>
               <div id="qr" role="img" aria-label="QR code for the SMART Health Link viewer"></div>
             </div>
           </div>
@@ -99,6 +100,6 @@
       </div>
     </div>
   </main>
-  <footer><span>HealthBridge · HL7 Break the Code Fall 2026</span><a href="./health.html">Hosting health check</a></footer>
+  <footer><span>© 2026 HealthBridge · Yazen Jabari</span><span>Developed as part of HL7 Break the Code</span><a href="./health.html">System status</a></footer>
 </body>
 </html>

@@ -5,13 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in | HealthBridge</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <link rel="stylesheet" href="./assets/styles.css">
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
+  <script type="module" src="./assets/interface.js"></script>
 </head>
 <body>
-  <main>
+  <header class="top"><div class="top-inner">
+    <a href="./" class="brand"><img src="./assets/logo.svg" alt="" width="38" height="38">HealthBridge</a>
+    <button type="button" id="theme" class="secondary icon-button" aria-label="Switch theme"></button>
+  </div></header>
+  <main class="utility"><section class="card">
     <h1>Starting patient sign-in…</h1>
     <p>You are leaving this page for the SMART sandbox. Sign in there as the patient, then the sandbox sends you back here.</p>
     <p id="error" role="alert"></p><p><a href="./">Back to HealthBridge</a></p>
-  </main>
+  </section></main>
+  <footer><span>© 2026 HealthBridge · Yazen Jabari</span><a href="./health.html">System status</a></footer>
   <script>
     // Patient standalone against the SMART Health IT R4 sandbox.
     // The sandbox reads the "/sim/..." segment and shows a patient login
