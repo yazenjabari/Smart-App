@@ -29,7 +29,7 @@
           <p class="eyebrow">Healthcare interoperability</p>
           <h1>Connecting patients, data, and healthcare.</h1>
           <p class="intro">Health information often lives in separate systems. HealthBridge uses open healthcare standards to bring a patient’s record into one portal and make a summary easy to share.</p>
-          <div class="actions"><a class="button primary" href="./launch.html">Launch Patient Portal <span aria-hidden="true">↗</span></a><a class="button secondary" href="https://github.com/yazenjabari/Smart-App">View source</a></div>
+          <div class="actions"><a class="button primary" href="./launch.html">Launch Patient Portal <span aria-hidden="true">↗</span></a><a class="button secondary" href="https://github.com/yazenjabari/Smart-App">View Source</a></div>
           <p class="muted demo">Educational demonstration using synthetic SMART Health IT sandbox patients. <a href="./launch/launch.html">Browse sample patients</a>.</p>
         </div>
         <aside class="workflow" aria-labelledby="workflow-title">
@@ -52,7 +52,7 @@
     </div>
     <div id="portal" class="portal" hidden>
       <nav aria-label="Patient portal" id="portal-nav">
-        <a href="#overview" data-icon="overview" aria-current="page">Overview</a><a href="#records" data-icon="records">Health Records</a><a href="#analytics" data-icon="analytics">Health Analytics</a><a href="#timeline" data-icon="timeline">Patient Timeline</a><a href="#explorer" data-icon="explorer">FHIR Explorer</a><a href="#sharing" data-icon="sharing">Share Health Information</a>
+        <a href="#overview" data-icon="overview">Overview</a><a href="#records" data-icon="records">Health Records</a><a href="#analytics" data-icon="analytics">Health Analytics</a><a href="#timeline" data-icon="timeline">Patient Timeline</a><a href="#explorer" data-icon="explorer">FHIR Explorer</a><a href="#sharing" data-icon="sharing">Share Health Information</a>
       </nav>
       <div class="dashboard">
         <section id="overview" class="view" tabindex="-1">
@@ -86,7 +86,7 @@
           <div class="card share">
             <h2>International Patient Summary</h2>
             <p>Share this sandbox patient’s demographics and the retrieved problems, allergies, medications, immunizations, and results. The browser encrypts the document before uploading it to the public <strong>api.vaxx.link</strong> demo service.</p>
-            <p class="callout">Anyone with the generated link or QR code may be able to read the summary. Use synthetic sandbox records only.</p>
+            <p class="callout warning-callout" data-icon="warning">Anyone with the generated link or QR code may be able to read the summary. Use synthetic sandbox records only.</p>
             <p id="share-coverage" class="muted"></p>
             <button class="primary" id="share" data-icon="sharing" type="button" disabled>Create Health Link</button>
             <p id="share-status" role="status"></p>

@@ -1,8 +1,8 @@
 import { icon } from "./interface.js";
 import { paginator } from "./pagination.js";
 import { retrievePatient } from "./fhir.js";
-import { resourceTypes, metrics, measurementHistory, measurementNumber, measurementValue, observationValue,
-  patientName, description, statusText, eventDate, dateNumber, displayDate, newestFirst, codingList } from "./clinical.js";
+import { resourceTypes, metrics, measurementHistory, measurementNumber, measurementUnit, measurementValue, observationValue,
+  capitalizeLabel, patientName, description, statusText, eventDate, dateNumber, displayDate, newestFirst, codingList } from "./clinical.js";
 import { trendChart } from "./chart.js";
 import { createHealthLink } from "./share.js";
 
@@ -32,7 +32,7 @@ function navigate(focus = false) {
   const hash = location.hash.slice(1);
   const active = views.includes(hash) ? hash : "overview";
   views.forEach(id => { byId(id).hidden = id !== active; });
-  byId("portal-nav").querySelectorAll("a").forEach(link => {
+  byId("portal-nav").querySelectorAll("a[href]").forEach(link => {
     if (link.hash === "#" + active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
@@ -128,7 +128,7 @@ function renderOverview() {
   if (patient) {
     definitionList(byId("demographics"), {
       "Date of birth": displayDate(patient.birthDate), Age: age(patient.birthDate),
-      Gender: patient.gender || "Unavailable",
+      Gender: capitalizeLabel(patient.gender) || "Unavailable",
       ...(patient.address?.[0]?.city ? { City: patient.address[0].city } : {})
     });
   }
@@ -136,12 +136,12 @@ function renderOverview() {
   byId("measurements").replaceChildren(...Object.entries(metrics).map(([key, metric]) => {
     const latest = histories[key][0];
     const card = node("article", null, "card metric-card");
-    const unavailable = searches.Observation.status === "failed" ? "Not available" : "No measurement returned";
+    const unavailable = "No data available";
     const heading = node("h3", metric.label);
     const symbols = { bp: "pulse", heart: "pulse", height: "ruler", weight: "scale", bmi: "scale", hdl: "drop", ldl: "drop", a1c: "drop" };
     heading.prepend(icon(symbols[key]));
     const value = node("div", latest ? measurementNumber(latest, metric) : unavailable, latest ? "value" : "no-measurement");
-    if (latest?.unit) value.append(latest.unit === "%" ? "" : " ", node("span", latest.unit, "unit"));
+    if (latest?.unit) value.append(latest.unit === "%" ? "" : " ", node("span", measurementUnit(latest), "unit"));
     card.append(heading, value);
     if (latest) card.append(node("p", displayDate(latest.date), "muted measurement-date"));
     return card;
@@ -154,25 +154,69 @@ function renderOverview() {
     "SMART authorization": "Authorized patient session",
     "FHIR server": new URL(record.server).hostname === "launch.smarthealthit.org"
       ? "SMART Health IT R4 Sandbox" : new URL(record.server).hostname,
-    "FHIR version": record.version || "Metadata unavailable",
+    "FHIR version": fhirVersion(record.version),
     "Resources retrieved": String(total),
-    "Types returned": [patient && "Patient", ...successful.filter(([, result]) => result.resources.length).map(([type]) => type)].filter(Boolean).join(", ") || "None returned",
+    "Resource types retrieved": [patient && "Patient", ...successful.filter(([, result]) => result.resources.length).map(([type]) => type)].filter(Boolean).join(", ") || "None returned",
     "Last successful retrieval": times.length ? new Date(Math.max(...times)).toLocaleString() : "Unavailable"
   });
   const warnings = [patient ? "" : "Patient demographics could not be retrieved.", scopeNotice(Object.keys(resourceTypes))].filter(Boolean).join(" ");
   const retrieval = !patient && !successful.length ? "Retrieval failed" : warnings ? "Retrieval incomplete" : "Connected · Retrieval complete";
   const indicator = node("p", retrieval, "status " + (warnings ? "status-attention" : "status-good"));
-  const technical = node("details", null, "technical");
-  technical.append(node("summary", "Technical details"), node("code", record.server));
+  indicator.prepend(icon(warnings ? "warning" : "check-circle"));
+  const technical = connectionDetails(record.server, record.version);
   byId("connection").replaceChildren(indicator, details, technical);
   if (warnings) byId("connection").append(node("p", warnings, "callout"));
+}
+
+function fhirVersion(version) {
+  if (!version) return "Metadata unavailable";
+  return /^4\.0\.\d+$/.test(version) ? "FHIR R4 (" + version + ")" : "FHIR " + version;
+}
+
+function connectionDetails(server, version) {
+  const endpoint = new URL(server);
+  // The endpoint identifies the server without carrying URL credentials or query data.
+  endpoint.username = "";
+  endpoint.password = "";
+  endpoint.search = "";
+  endpoint.hash = "";
+  const panel = node("details", null, "technical");
+  const protocols = node("dl", null, "metrics");
+  definitionList(protocols, { "Authorization protocol": "SMART on FHIR (OAuth 2.0)", "FHIR standard": fhirVersion(version) });
+
+  const label = node("label", "FHIR server endpoint");
+  const address = node("input", null, "endpoint");
+  address.type = "text";
+  address.value = endpoint.href;
+  address.readOnly = true;
+  label.append(address);
+
+  const copy = node("button", "Copy endpoint", "secondary");
+  copy.type = "button";
+  copy.prepend(icon("copy"));
+  const feedback = node("span", null, "muted");
+  feedback.setAttribute("role", "status");
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(address.value);
+      feedback.textContent = "Endpoint copied.";
+    } catch {
+      address.focus();
+      address.select();
+      feedback.textContent = "Endpoint selected. Use your device’s copy command.";
+    }
+  });
+  const actions = node("div", null, "actions");
+  actions.append(copy, feedback);
+  panel.append(node("summary", "Technical details"), protocols, label, actions);
+  return panel;
 }
 
 function statusBadge(resource) {
   const text = statusText(resource);
   if (!text) return "Not available";
   const state = resource.clinicalStatus?.coding?.[0]?.code || resource.status;
-  const tone = ["active", "final", "completed"].includes(state) ? "status-good" : "";
+  const tone = ["resolved", "final", "completed"].includes(state) ? "status-good" : "";
   return node("span", text, "status record-status " + tone);
 }
 
