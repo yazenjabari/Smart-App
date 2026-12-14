@@ -1,3 +1,5 @@
+import { description, observationValue, statusText } from "./clinical.js";
+
 // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
 // then put that short manifest URL in the link. Spec:
 // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
@@ -52,20 +54,25 @@ export function ipsBundle(data) {
   var results = data.results.map(function (resource) { return entry(resource, data.server); });
   entries = entries.concat(problems, allergies, medications, immunizations, results);
 
+  const limited = new Set(data.limited || []);
+  const coverage = limited.size
+    ? "Incomplete summary. Some searches reached the five-page limit. Additional records, including newer results, may exist."
+    : "All five clinical searches completed. Coverage is limited to records returned by the sandbox.";
   var composition = {
+    text: narrative(coverage),
     resourceType: "Composition",
     status: "final",
     type: loinc("60591-5", "Patient summary Document"),
     subject: { reference: patientEntry.fullUrl },
     date: new Date().toISOString(),
-    title: "International Patient Summary",
+    title: limited.size ? "International Patient Summary (incomplete)" : "International Patient Summary",
     author: [{ display: "HealthBridge" }],
     section: [
-      section("Problems", "11450-4", problems),
-      section("Allergies and intolerances", "48765-2", allergies),
-      section("Medications", "10160-0", medications),
-      section("Immunizations", "11369-6", immunizations),
-      section("Results", "30954-2", results)
+      section("Problems", "11450-4", problems, limited.has("problems")),
+      section("Allergies and intolerances", "48765-2", allergies, limited.has("allergies")),
+      section("Medications", "10160-0", medications, limited.has("medications")),
+      section("Immunizations", "11369-6", immunizations, limited.has("immunizations")),
+      section("Results", "30954-2", results, limited.has("results"))
     ]
   };
   entries.unshift(entry(composition));
@@ -73,6 +80,7 @@ export function ipsBundle(data) {
   return {
     resourceType: "Bundle",
     type: "document",
+    identifier: { system: "urn:ietf:rfc:3986", value: "urn:uuid:" + crypto.randomUUID() },
     timestamp: new Date().toISOString(),
     entry: entries
   };
@@ -85,8 +93,23 @@ function entry(resource, server) {
   return { fullUrl: fullUrl, resource: resource };
 }
 
-function section(title, code, entries) {
-  var section = { title: title, code: loinc(code, title) };
+function narrative(message, items = []) {
+  // FHIR narratives are XHTML. Only fixed markup is allowed through.
+  const escape = text => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const list = items.map(item => "<li>" + escape(item) + "</li>").join("");
+  return {
+    status: "generated",
+    div: '<div xmlns="http://www.w3.org/1999/xhtml"><p>' + escape(message) + "</p>"
+      + (list ? "<ul>" + list + "</ul>" : "") + "</div>"
+  };
+}
+
+function section(title, code, entries, limited) {
+  const coverage = limited ? "Incomplete. Only the first five pages were retrieved." : "Search completed.";
+  const message = coverage + (entries.length ? " Retrieved records: " + entries.length + "." : " No information available.");
+  const items = entries.map(({ resource }) =>
+    [description(resource), statusText(resource), observationValue(resource)].filter(Boolean).join(" · "));
+  var section = { title, code: loinc(code, title), text: narrative(message, items) };
   if (entries.length) {
     section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
   } else {

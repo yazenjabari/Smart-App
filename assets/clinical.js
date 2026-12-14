@@ -93,7 +93,8 @@ function matches(concept, codes) {
 
 function quantity(value) {
   if (!Number.isFinite(value?.value)) return null;
-  return { value: value.value, unit: value.unit || value.code || "", unitKey: value.code || value.unit || "" };
+  const unit = value.unit?.trim() || value.code?.trim() || "";
+  return { value: value.value, comparator: value.comparator || "", unit, unitKey: value.code?.trim() || unit };
 }
 
 // Pair separate blood pressure readings only when they share a precise timestamp
@@ -106,13 +107,15 @@ function bloodPressure(observations) {
     const systolic = quantity(observation.component?.find(item => matches(item.code, ["8480-6"]))?.valueQuantity);
     const diastolic = quantity(observation.component?.find(item => matches(item.code, ["8462-4"]))?.valueQuantity);
     if (systolic && diastolic && systolic.unitKey === diastolic.unitKey) {
-      points.push({ ...systolic, second: diastolic.value, date });
+      points.push({ ...systolic, second: diastolic.value, secondComparator: diastolic.comparator, date });
       continue;
     }
     const value = quantity(observation.valueQuantity);
     const kind = matches(observation.code, ["8480-6"]) ? "systolic" : matches(observation.code, ["8462-4"]) ? "diastolic" : "";
     if (!value || !kind || !observation.effectiveDateTime?.includes("T")) continue;
-    const key = JSON.stringify([observation.effectiveDateTime, observation.encounter?.reference || ""]);
+    const encounter = observation.encounter?.reference?.trim();
+    if (!encounter || !Number.isFinite(dateNumber(observation.effectiveDateTime))) continue;
+    const key = JSON.stringify([observation.effectiveDateTime, encounter]);
     const pair = separate.get(key) || { date, systolic: [], diastolic: [] };
     pair[kind].push(value);
     separate.set(key, pair);
@@ -121,7 +124,7 @@ function bloodPressure(observations) {
     if (pair.systolic.length !== 1 || pair.diastolic.length !== 1) continue;
     const [systolic] = pair.systolic;
     const [diastolic] = pair.diastolic;
-    if (systolic.unitKey === diastolic.unitKey) points.push({ ...systolic, second: diastolic.value, date: pair.date });
+    if (systolic.unitKey === diastolic.unitKey) points.push({ ...systolic, second: diastolic.value, secondComparator: diastolic.comparator, date: pair.date });
   }
   return points;
 }
@@ -134,7 +137,8 @@ export function measurementHistory(observations, metric) {
       const value = quantity(item.valueQuantity);
       return value ? [{ ...value, date: eventDate(item) }] : [];
     });
-  return points.sort((a, b) => (dateNumber(b.date) || -Infinity) - (dateNumber(a.date) || -Infinity));
+  const time = point => Number.isFinite(dateNumber(point.date)) ? dateNumber(point.date) : -Infinity;
+  return points.sort((a, b) => time(b) - time(a));
 }
 
 // Precision rules apply to display strings only, once the unit is known.
@@ -157,9 +161,23 @@ export function formatMeasurement(value, point, metric) {
   }).format(value);
 }
 
+export function trendData(history) {
+  const exact = history.filter(point => !point.comparator && !point.secondComparator);
+  const dated = exact.filter(point => Number.isFinite(dateNumber(point.date)));
+  const unit = dated.find(point => point.unitKey)?.unitKey;
+  const points = dated.filter(point => unit && point.unitKey === unit).reverse();
+  const exclusions = [];
+  if (exact.length < history.length) exclusions.push("bounded values");
+  if (dated.length < exact.length) exclusions.push("undated readings");
+  if (points.length < dated.length) exclusions.push("missing or different units");
+  return { points, exclusions };
+}
+
 export function measurementNumber(point, metric) {
-  const first = formatMeasurement(point.value, point, metric);
-  return point.second === undefined ? first : first + "/" + formatMeasurement(point.second, point, metric);
+  const first = point.comparator ? point.comparator + point.value : formatMeasurement(point.value, point, metric);
+  if (point.second === undefined) return first;
+  const second = point.secondComparator ? point.secondComparator + point.second : formatMeasurement(point.second, point, metric);
+  return first + "/" + second;
 }
 
 export function measurementUnit(point, metric) {
@@ -194,5 +212,5 @@ function observationQuantity(code, source, point, metric) {
     const score = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, useGrouping: false }).format(point.value);
     return score + " / 10";
   }
-  return (source.comparator || "") + measurementValue(point, metric);
+  return measurementValue(point, metric);
 }

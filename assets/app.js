@@ -1,7 +1,7 @@
 import { icon } from "./interface.js";
 import { paginator } from "./pagination.js";
 import { retrievePatient } from "./fhir.js";
-import { resourceTypes, metrics, measurementHistory, measurementNumber, measurementUnit, measurementValue, observationValue,
+import { resourceTypes, metrics, trendData, measurementHistory, measurementNumber, measurementUnit, measurementValue, observationValue,
   capitalizeLabel, patientName, description, statusText, eventDate, dateNumber, displayDate, displayTimestamp, newestFirst, codingList } from "./clinical.js";
 import { trendChart } from "./chart.js";
 import { createHealthLink } from "./share.js";
@@ -110,14 +110,28 @@ function scopeNotice(types) {
   return messages.join(" ");
 }
 
-function age(birthDate) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate || "") || !Number.isFinite(dateNumber(birthDate))) return "Unavailable";
+function age(birthDate, endDate) {
+  const complete = date => /^\d{4}-\d{2}-\d{2}$/.test(date || "") && Number.isFinite(dateNumber(date));
+  if (!complete(birthDate) || !complete(endDate) || birthDate > endDate) return "Unavailable";
+  const years = Number(endDate.slice(0, 4)) - Number(birthDate.slice(0, 4)) - Number(endDate.slice(5) < birthDate.slice(5));
+  return years + (years === 1 ? " year" : " years");
+}
+
+function patientAge(patient) {
+  if (patient.deceasedDateTime || patient.deceasedBoolean) {
+    // Compare calendar dates in the recorded offset, even near midnight.
+    const death = patient.deceasedDateTime?.slice(0, 10);
+    const years = age(patient.birthDate, death);
+    return {
+      Status: "Deceased",
+      ...(death ? { "Date of death": displayDate(death) } : {}),
+      ...(years !== "Unavailable" ? { "Age at death": years } : {})
+    };
+  }
   const now = new Date();
   const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
     .map(part => String(part).padStart(2, "0")).join("-");
-  if (birthDate > today) return "Unavailable";
-  const years = Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4)) - Number(today.slice(5) < birthDate.slice(5));
-  return years + " years";
+  return { Age: age(patient.birthDate, today) };
 }
 
 function definitionList(element, values) {
@@ -133,16 +147,17 @@ function renderOverview() {
   setText("patient-name", patient ? patientName(patient) : "Patient demographics unavailable");
   if (patient) {
     definitionList(byId("demographics"), {
-      "Date of birth": displayDate(patient.birthDate), Age: age(patient.birthDate),
+      "Date of birth": displayDate(patient.birthDate), ...patientAge(patient),
       Gender: capitalizeLabel(patient.gender) || "Unavailable",
       ...(patient.address?.[0]?.city ? { City: patient.address[0].city } : {})
     });
   }
+  setText("measurement-heading", searches.Observation.status === "complete" ? "Latest measurements" : "Latest retrieved measurements");
   setText("measurement-status", scopeNotice(["Observation"]));
   byId("measurements").replaceChildren(...Object.entries(metrics).map(([key, metric]) => {
-    const latest = histories[key][0];
+    const latest = histories[key].find(point => Number.isFinite(dateNumber(point.date)));
     const card = node("article", null, "card metric-card");
-    const unavailable = "No data available";
+    const unavailable = histories[key].length ? "Undated readings only" : "No data available";
     const heading = node("h3", metric.label);
     const symbols = { bp: "pulse", heart: "pulse", height: "ruler", weight: "scale", bmi: "scale", hdl: "drop", ldl: "drop", a1c: "drop" };
     heading.prepend(icon(symbols[key]));
@@ -256,11 +271,14 @@ function renderAnalytics() {
     setText("analytics-status", notice || "No valid measurement was returned for this selection.");
     return;
   }
-  const comparable = history.filter(point => Number.isFinite(dateNumber(point.date)) && point.unitKey === history[0].unitKey).reverse();
+  const { points: comparable, exclusions } = trendData(history);
+  const excluded = exclusions.length ? "Excluded from trend: " + exclusions.join(", ") + "." : "";
+  const heading = !Number.isFinite(dateNumber(history[0].date)) ? "Undated measurement"
+    : notice ? "Latest retrieved value" : "Latest recorded value";
   const enough = new Set(comparable.map(point => dateNumber(point.date))).size >= 2;
-  setText("analytics-status", [notice, enough ? "" : "At least two distinct dates with comparable values are needed for a trend."].filter(Boolean).join(" "));
+  setText("analytics-status", [notice, excluded, enough ? "" : "At least two distinct timestamps with comparable values are needed for a trend."].filter(Boolean).join(" "));
   const card = node("div", null, "card");
-  card.append(node("h2", "Latest recorded value"), node("p", measurementValue(history[0], metrics[key]) + " · " + displayDate(history[0].date)));
+  card.append(node("h2", heading), node("p", measurementValue(history[0], metrics[key]) + " · " + displayDate(history[0].date)));
   if (enough) {
     card.append(trendChart(comparable, metrics[key]));
     if (key === "bp") {
@@ -410,8 +428,11 @@ function installSharing() {
     byId("share-link").value = "";
     byId("viewer").removeAttribute("href");
     try {
-      const summary = { patient: record.patient, server: record.server };
-      for (const [type, { key }] of Object.entries(resourceTypes)) summary[key] = record.searches[type].resources;
+      const summary = { patient: record.patient, server: record.server, limited: [] };
+      for (const [type, { key }] of Object.entries(resourceTypes)) {
+        summary[key] = record.searches[type].resources;
+        if (record.searches[type].status === "limited") summary.limited.push(key);
+      }
       const url = await createHealthLink(summary);
       byId("share-link").value = url;
       byId("viewer").href = url;

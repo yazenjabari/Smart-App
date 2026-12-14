@@ -37,7 +37,7 @@
           <ol>
             <li><strong>Authorize access</strong><span>SMART OAuth 2.0 establishes the patient context.</span></li>
             <li><strong>Retrieve the record</strong><span>FHIR R4 supplies demographics and clinical resources.</span></li>
-            <li><strong>Share an encrypted summary</strong><span>An IPS document travels through a SMART Health Link and QR code.</span></li>
+            <li><strong>Share an encrypted summary</strong><span>An IPS-style document travels through a SMART Health Link and QR code.</span></li>
           </ol>
         </aside>
       </section>
@@ -58,7 +58,7 @@
         <section id="overview" class="view" tabindex="-1">
           <p class="eyebrow">Patient portal · Sandbox</p><h1>Overview</h1>
           <div class="card"><h2 id="patient-name">Patient</h2><dl id="demographics" class="metrics"></dl></div>
-          <h2>Latest measurements</h2><p id="measurement-status" class="muted"></p><div id="measurements" class="grid three"></div>
+          <h2 id="measurement-heading">Latest measurements</h2><p id="measurement-status" class="muted"></p><div id="measurements" class="grid three"></div>
           <h2>Interoperability status</h2><div class="card" id="connection" aria-live="polite"></div>
         </section>
         <section id="records" class="view" tabindex="-1" hidden>
@@ -72,12 +72,12 @@
           <p id="analytics-status" class="muted" role="status"></p><div id="trend"></div><div id="analytics-pages" hidden></div>
         </section>
         <section id="timeline" class="view" tabindex="-1" hidden>
-          <h1>Patient Timeline</h1><p class="muted">Clinical events ordered by recorded date, with undated records grouped below.</p>
+          <h1>Patient Timeline</h1><p class="muted">Clinical events ordered by available clinical date, with undated records grouped below.</p>
           <div class="filters"><label>Category<select id="timeline-type"></select></label></div>
           <p id="timeline-status" class="muted" role="status"></p><div id="events"></div><div id="timeline-pages" hidden></div>
         </section>
         <section id="explorer" class="view" tabindex="-1" hidden>
-          <h1>FHIR Explorer</h1><p class="muted">FHIR resources are standardized records. Expand a result to inspect its terminology and original response JSON.</p>
+          <h1>FHIR Explorer</h1><p class="muted">FHIR resources are standardized records. Expand a result to inspect its terminology and retrieved FHIR resource JSON.</p>
           <div class="filters"><label>Resource type<select id="explorer-type"></select></label><label>Search resources<input id="explorer-search" type="search" placeholder="Description, ID or code"></label></div>
           <p id="explorer-status" class="muted" role="status"></p><div id="resources"></div><div id="explorer-pages" hidden></div>
         </section>
@@ -85,7 +85,7 @@
           <h1>Share Health Information</h1>
           <div class="card share">
             <h2>International Patient Summary</h2>
-            <p>Share this sandbox patient’s demographics and the retrieved problems, allergies, medications, immunizations, and results. The browser encrypts the document before uploading it to the public <strong>api.vaxx.link</strong> demo service.</p>
+            <p>Share this sandbox patient’s demographics and the retrieved problems, allergies, medications, immunizations, and results. The summary includes full retrieved resources, which may contain more information than the dashboard shows. The browser encrypts the document before uploading it to the public <strong>api.vaxx.link</strong> demo service.</p>
             <p class="callout warning-callout" data-icon="warning">Anyone with the generated link or QR code may be able to read the summary. Use synthetic sandbox records only.</p>
             <p id="share-coverage" class="muted"></p>
             <button class="primary" id="share" data-icon="sharing" type="button" disabled>Create Health Link</button>
