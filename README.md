@@ -164,6 +164,8 @@ The library uses state to recover the launch session. It exchanges a new authori
 
 ## Requirement 5 — Responsible development
 
+A review of the tracked repository files on December 14, 2026 found no hardcoded private credentials, access tokens or patient records. The SMART client ID is public configuration.
+
 Clinical resources are held in browser memory. The SMART client stores authorization state in session storage. **Sign out** clears the tab's session storage for this origin and returns to the landing page. The theme preference remains in local storage. Sign-out does not revoke server tokens or invalidate shared links.
 
 The interface renders clinical strings as text and escapes resource-derived text in generated XHTML. Treat copied JSON, endpoints, QR codes and viewer links as sensitive. A simulation URL can encode the selected synthetic patient ID. Never use this demonstration for real records.
@@ -218,10 +220,16 @@ GitHub Pages publishes the root of `main`. For local static inspection run `pyth
 
 No build step, application backend or database is required. jsDelivr serves `fhirclient@3.0.1` for SMART, `jose@4.15.5` for JWE and `qrcodejs@1.0.0` for QR generation. The app depends on `launch.smarthealthit.org`, the alternative picker at `patient-browser.smarthealthit.org`, the public R4 lookup at `r4.smarthealthit.org`, the demo host at `api.vaxx.link` and the viewer at `viewer.tcpdev.org`.
 
+## Manual end-to-end verification
+
+On December 14, 2026, after [PR #6](https://github.com/yazenjabari/Smart-App/pull/6) was merged and deployed to GitHub Pages, manual testing with synthetic patients confirmed that both the standard SMART login and the alternative patient picker worked. Patient switching and all six portal sections passed.
+
+The external SMART Health Link viewer successfully retrieved, decrypted and displayed the shared summary. Scanning the QR code with a physical device also worked. Sharing was verified for a patient whose records reached the five-page retrieval limit.
+
 ## Known limitations
 
 - Server paging can omit newer records. Medication orders do not establish current use. External references may remain unresolved.
-- The simplified document has not undergone formal IPS profile validation. External recipient retrieval, decryption and physical QR scanning still require end-to-end verification.
+- The simplified document has not undergone formal IPS profile validation.
 - External services can change or become unavailable. This educational implementation makes no production security, clinical validation or HIPAA compliance claims.
 
 ## Standards and references
